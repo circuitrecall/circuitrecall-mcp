@@ -3,12 +3,28 @@
   "name": "com.circuitrecall/circuitrecall",
   "title": "CircuitRecall",
   "description": "Ask your AI agent for a circuit and get a design to review. Circuit blocks, checks and board files.",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "websiteUrl": "https://circuitrecall.com/connect/",
   "remotes": [
     {
       "type": "streamable-http",
       "url": "https://mcp.circuitrecall.com/mcp"
+    }
+  ],
+  "icons": [
+    {
+      "src": "https://circuitrecall.com/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://circuitrecall.com/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
     }
   ]
 }
