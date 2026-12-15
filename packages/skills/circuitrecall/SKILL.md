@@ -34,7 +34,7 @@ On a board, `query_layout` answers what copper is at a point or along a path. `e
 
 ## In beta
 
-Firmware simulation, autoroute and a 3D board view are available to try.
+Firmware simulation, automatic routing and a 3D board view are available to try.
 
 - `simulate_firmware` is for nRF52840 boards for now. A clean run does not prove the firmware will work on real hardware. Say that plainly.
 - `route_board` returns a route for the user to review. The route is a starting point and still needs a human, especially on power and high-current paths.

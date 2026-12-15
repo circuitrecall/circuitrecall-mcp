@@ -1,6 +1,6 @@
 {
   "name": "circuitrecall-mcp",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Stdio bridge to the CircuitRecall MCP server at https://mcp.circuitrecall.com/mcp, for clients that can only start a local command.",
   "license": "MIT",
   "type": "module",
