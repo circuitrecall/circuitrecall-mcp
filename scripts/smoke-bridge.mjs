@@ -8,7 +8,19 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const bridge = join(root, "packages/npm/circuitrecall-mcp.js");
 const url = process.env.CIRCUITRECALL_MCP_URL || process.env.SOLDERWRIGHT_MCP_URL || "https://mcp.circuitrecall.com/mcp";
 
-const child = spawn(process.execPath, [bridge, "--url", url], {
+// The bridge sends its own User-Agent, so the server would count this smoke run as a customer.
+// Load a small hook that marks every request the bridge makes with the circuitrecall-smoke User-Agent,
+// which the server leaves out of the customer counts. The published bridge itself is unchanged.
+const markSmoke = "data:text/javascript," + encodeURIComponent(`
+  const inner = globalThis.fetch;
+  globalThis.fetch = (input, init = {}) => {
+    const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
+    headers.set("user-agent", "circuitrecall-smoke/1");
+    return inner(input, { ...init, headers });
+  };
+`);
+
+const child = spawn(process.execPath, [`--import=${markSmoke}`, bridge, "--url", url], {
   stdio: ["pipe", "pipe", "inherit"],
 });
 
