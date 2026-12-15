@@ -33,7 +33,7 @@ On a board, `query_layout` answers what copper is at a point or along a path. `e
 
 ## In beta
 
-Firmware simulation, autoroute and a 3D board view are available to try.
+Firmware simulation, automatic routing and a 3D board view are available to try.
 
 - `simulate_firmware` is for nRF52840 boards for now. A clean run does not prove the firmware will work on real hardware. Say that plainly.
 - `route_board` returns a route for the user to review. The route is a starting point and still needs a human, especially on power and high-current paths.
@@ -96,9 +96,9 @@ Pass either `project_id` (a composed project) or `block_id` (one block) to every
 
 ## Checks
 
-- `check_design` runs KiCad ERC and DRC, then scores the JLCPCB, PCBWay and OSH Park profiles. Titles read `no ERC/DRC errors found` or `N ERC/DRC errors found`. That describes the check, not the design. Inter-block airwires are reported and are not finished routing. On a cold start it returns a job id: poll `get_job`.
+- `check_design` runs KiCad ERC and DRC, then scores the JLCPCB, PCBWay and OSH Park profiles. Titles read `no ERC/DRC errors found` or `N ERC/DRC/DFM error rows`. That describes the check, not the design. A row groups the KiCad markers of one rule on one net pair and names its gate (design or layout), a locator and the fab limit it used. DRC uses the same fab numbers as DFM: the strictest profile for the layer count when no fab is named. Inter-block airwires are reported and are not finished routing. On a cold start it returns a job id: poll `get_job`.
 - `check_design kind=dfm` gives manufacturability notes for one fab (`fab`: `jlcpcb-standard-2l`, `pcbway-standard-2l`, `oshpark-2l`). Some findings map to an `edit_design` patch. Geometry notes are not patches. It is not a quote.
-- `check_design kind=fmea` has two stages. `stage` `design` reads the schematic. `stage` `layout` reads the board: current, spacing, return path, placement, assembly. Coverage is partial and the result says so. It is not a safety analysis.
+- `check_design kind=fmea` has two stages. `stage` `design` reads the schematic. `stage` `layout` reads the board: current, spacing, return path, placement, assembly. Coverage is partial and the result says so. It is not a safety analysis. Each row lists the use profile fields it read and whether each was given or defaulted. Record where the product is used once with `manage_project action=decide decision=use_profile` (a preset such as `indoor-consumer`, `outdoor` or `vehicle-12v`, plus any fields the user states). When the result has `profile.question`, ask the user that one question instead of guessing.
 - `query_layout` reports copper at a point or along a path, the nearest copper, overlaps, and pairs inside the clearance, with geometry you can move.
 - `check_design kind=score` is a per-net heuristic. The number is not a pass. Hard rules cover antenna keepouts, edge connectors, and mains spacing. A qualified person still reviews mains.
 - `query_layout kind=impedance` is a closed-form estimate after `set_stackup`. It is not a measurement.

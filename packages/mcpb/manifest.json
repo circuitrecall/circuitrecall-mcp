@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "circuitrecall",
   "display_name": "CircuitRecall",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Design circuits with your AI agent. Circuit blocks, simulation, checks and KiCad files to review. Free, no account.",
   "long_description": "CircuitRecall gives your assistant a catalog of circuit blocks and checks to run on them. You get a schematic view, simulation results and KiCad and fab files to review. This bundle runs a small local bridge that forwards requests to https://mcp.circuitrecall.com/mcp. It contains no design logic and no secrets.\n\nRequires Node.js 18 or later. No sign-in and no key.\n\nCircuitRecall is a tool. Results are only as good as the AI model you connect and your own review, and you are responsible for any design you build or use.",
   "author": {
