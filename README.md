@@ -23,7 +23,7 @@ Connect it to your AI app, describe the circuit you need, then review the checks
 
 ### Cursor
 
-[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=circuitrecall&config=eyJ1cmwiOiJodHRwczovL21jcC5zb2xkZXJ3cmlnaHQuY29tL21jcCJ9), or add this to `~/.cursor/mcp.json`:
+[Add to Cursor](cursor://anysphere.cursor-deeplink/mcp/install?name=circuitrecall&config=eyJ1cmwiOiJodHRwczovL21jcC5jaXJjdWl0cmVjYWxsLmNvbS9tY3AifQ==), or add this to `~/.cursor/mcp.json`:
 
 ```json
 {
