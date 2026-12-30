@@ -1,22 +1,42 @@
 #!/usr/bin/env node
-// CircuitRecall MCP stdio bridge. MIT License.
-// Forwards JSON-RPC between a local MCP client (stdio) and the CircuitRecall server over HTTP.
-// It holds no design logic and no secrets. Use it for clients that can only start a local command.
+// CircuitRecall MCP stdio bridge with local WebAssembly autorouting. MIT License (bridge); see LICENSE.
+// Relays JSON-RPC between a local MCP client (stdio) and the CircuitRecall server over HTTP,
+// while running autorouting (route_board / autoroute) locally in Node via bundled router-core.wasm
+// by default (no server time limits, no AWS cost) with automatic fallback to the hosted server.
+// Server-sent events (progress notifications and job resource updates) are forwarded to the client as they arrive.
 // Newline-delimited JSON is the MCP stdio transport. Content-Length framing is also understood.
-import { stdin, stdout, stderr } from "node:process";
+import { stdin, stdout, stderr, exit } from "node:process";
+import {
+  USAGE_TEXT,
+  parseRouterConfig,
+  isRoutingToolCall,
+  handleLocalRouteCall,
+} from "./local-router.js";
 
-const VERSION = "0.1.0";
-const DEFAULT_URL = "https://mcp.circuitrecall.com/mcp";
+const VERSION = "0.5.0";
 
-function targetUrl() {
-  const i = process.argv.indexOf("--url");
-  if (i >= 0 && process.argv[i + 1]) return process.argv[i + 1];
-  return process.env.CIRCUITRECALL_MCP_URL || process.env.SOLDERWRIGHT_MCP_URL || DEFAULT_URL;
+let config;
+try {
+  config = parseRouterConfig(process.argv.slice(2), process.env);
+} catch (e) {
+  stderr.write(`circuitrecall-mcp: ${e instanceof Error ? e.message : String(e)}\n\n${USAGE_TEXT}`);
+  exit(2);
 }
 
-const url = targetUrl();
+if (config.help) {
+  stderr.write(USAGE_TEXT);
+  exit(0);
+}
+
+const { url, mode, wasmPath } = config;
 let sessionId = null;
 let framing = "line";
+let inFlight = 0;
+let stdinEnded = false;
+
+function maybeExit() {
+  if (stdinEnded && inFlight === 0) exit(0);
+}
 
 function send(message) {
   const json = JSON.stringify(message);
@@ -43,7 +63,63 @@ function fromReply(text, contentType) {
   return Array.isArray(parsed) ? parsed : [parsed];
 }
 
-async function forward(message) {
+function isNotification(msg) {
+  return Boolean(msg && typeof msg === "object" && typeof msg.method === "string" && msg.id === undefined);
+}
+
+let eventStreamActive = false;
+
+async function streamSseBody(body, onMessage) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    pending += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    for (;;) {
+      const split = pending.indexOf("\n\n");
+      if (split < 0) break;
+      const block = pending.slice(0, split);
+      pending = pending.slice(split + 2);
+      const data = block.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n");
+      if (!data) continue;
+      try { onMessage(JSON.parse(data)); } catch { /* keepalive */ }
+    }
+  }
+}
+
+function ensureEventStream() {
+  if (eventStreamActive || !sessionId) return;
+  eventStreamActive = true;
+  (async () => {
+    while (sessionId) {
+      try {
+        const res = await fetch(url, {
+          method: "GET",
+          headers: {
+            accept: "text/event-stream",
+            "mcp-session-id": sessionId,
+            "user-agent": `circuitrecall-mcp-bridge/${VERSION}`,
+          },
+        });
+        if (!res.ok || !res.body) break;
+        await streamSseBody(res.body, (msg) => send(msg));
+      } catch {
+        break;
+      }
+    }
+    eventStreamActive = false;
+  })();
+}
+
+/**
+ * Relay one JSON-RPC message to the server.
+ * Notifications from an SSE reply are passed to emit as soon as they arrive.
+ * JSON-RPC responses are returned so the caller can send them (or, for the
+ * bridge's own prepare_local_route / submit_local_route calls, read them).
+ */
+async function forward(message, emit = send) {
   const headers = {
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
@@ -53,26 +129,60 @@ async function forward(message) {
   const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(message) });
   const sid = res.headers.get("mcp-session-id");
   if (sid) sessionId = sid;
-  const text = await res.text();
+  if (message && message.method === "resources/subscribe") ensureEventStream();
   const isRequest = message && message.id !== undefined;
-  if (!isRequest) return [];
-  if (!text.trim()) return [{ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: `empty reply from ${url} (HTTP ${res.status})` } }];
-  try {
-    return fromReply(text, res.headers.get("content-type") || "");
-  } catch (e) {
-    return [{ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: `bad reply from ${url} (HTTP ${res.status})` } }];
+  const ct = res.headers.get("content-type") || "";
+  const replies = [];
+  const take = (msg) => {
+    if (isNotification(msg)) emit(msg);
+    else replies.push(msg);
+  };
+  if (ct.includes("text/event-stream") && res.body) {
+    let sawAny = false;
+    await streamSseBody(res.body, (msg) => {
+      sawAny = true;
+      take(msg);
+    });
+    if (!sawAny && isRequest) {
+      replies.push({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: `empty SSE stream from ${url} (HTTP ${res.status})` } });
+    }
+    return replies;
   }
+  const text = await res.text();
+  if (!isRequest) return [];
+  if (!text.trim()) {
+    return [{ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: `empty reply from ${url} (HTTP ${res.status})` } }];
+  }
+  try {
+    for (const reply of fromReply(text, ct)) take(reply);
+  } catch {
+    replies.push({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: `bad reply from ${url} (HTTP ${res.status})` } });
+  }
+  return replies;
 }
 
 async function handle(message) {
+  inFlight++;
   try {
-    for (const reply of await forward(message)) send(reply);
+    const replies = mode !== "remote" && isRoutingToolCall(message)
+      ? await handleLocalRouteCall(message, {
+          forward: (req) => forward(req, send),
+          send,
+          mode,
+          wasmPath,
+          log: (s) => stderr.write(s),
+        })
+      : await forward(message, send);
+    for (const reply of replies) send(reply);
   } catch (e) {
     if (message && message.id !== undefined) {
       send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: String((e && e.message) || e).slice(0, 300) } });
     } else {
       stderr.write(`circuitrecall-mcp: ${String((e && e.message) || e)}\n`);
     }
+  } finally {
+    inFlight--;
+    maybeExit();
   }
 }
 
@@ -114,5 +224,8 @@ stdin.on("data", (chunk) => {
     if (line.trim()) { framing = "line"; parseLine(line); }
   }
 });
-stdin.on("end", () => process.exit(0));
+stdin.on("end", () => {
+  stdinEnded = true;
+  maybeExit();
+});
 stdin.resume();

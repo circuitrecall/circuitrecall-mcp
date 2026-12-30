@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — 2026-12-30
+
+- Local WebAssembly PCB autorouting in the `circuitrecall-mcp` npm package: routes run on the caller's machine in Node.js with live progress and automatic fallback to the hosted router.
+- MCP Streamable HTTP events: `route_board` streams `notifications/progress` over SSE when given `_meta.progressToken`, and background jobs can be subscribed to via `circuitrecall://jobs/<id>` (`notifications/resources/updated`), keeping `get_job` as a fallback.
+- Agent-in-the-loop interactive routing: `route_board` adds `inspect` and `reroute` actions; `edit_design` adds `move_part`, `lock_part`, `lock_copper`, `unlock_copper`, and `delete_copper` ops; revision history tracks `route_summary` and `route_delta`.
+- V4 autorouter improvements (mobile parts during routing, thermal-relief post-routing repair, length-matching and fine-pitch fixes).
+- Rewrote all 19 public tool descriptions and all nested parameter schemas with explicit types, units, defaults, examples, and workflow guidance.
+
 ## 0.4.0 — 2026-12-29
 
 - **Full router constraint suite**: all 39 rule kinds checked, per-layer controlled impedance table and fab output, and KiCad `.kicad_pro`/`.kicad_dru`/DSN round-trip.
