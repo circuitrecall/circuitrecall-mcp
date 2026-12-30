@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-29
+
+- **Full router constraint suite**: all 39 rule kinds checked, per-layer controlled impedance table and fab output, and KiCad `.kicad_pro`/`.kicad_dru`/DSN round-trip.
+- **Multi-format 3D PCB exports**: STEP (AP214), VRML 2.0, glTF 2.0 / GLB, binary/ASCII STL, and Wavefront OBJ+MTL via `render_design`.
+- **Board mechanicals**: hole-less mounting (partial edge-clips, snap-fit, adhesive, potting), bottom-side and rotated fixed parts, real per-package body heights for max-height keepouts, and enclosure/edge-connector checks.
+- **Agent-actionable FMEA**: structured S/O/D rationale, concrete remedies with executable `tool_calls`, stable row IDs, and an apply-then-recheck diff loop (`closed`, `still_open`, `new_rows`, `unchanged`, `accepted`).
+- **Catalog wave 48**: 20 new SPICE-benched blocks (1,231 total) with updated semantic search embeddings.
+- **Refreshed examples & site**: re-routed example boards with zero airwires, cleaner 555-buck silkscreen and schematic labels, and unclipped bench disclaimer on desktop and mobile.
+
 ## 0.3.0 — 2026-12-11
 
 Fewer, clearer tools. The 41 tools are now 19, each named `verb_noun` and each with an output schema, so agents pick the right one more often.
